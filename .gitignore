@@ -1,0 +1,9 @@
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.VC.db
+*.pdb
+*.ilk
+*.ipch

@@ -1,0 +1,33 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gem_match_cli", "gem_match_cli.vcxproj", "{2C401B2B-ABE8-40BD-93FE-0B00EE08D364}"
+	ProjectSection(ProjectDependencies) = postProject
+		{D4170E3E-9C7E-4D20-8F9C-108FBC949AB7} = {D4170E3E-9C7E-4D20-8F9C-108FBC949AB7}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gem_match_core", "gem_match_core.vcxproj", "{D4170E3E-9C7E-4D20-8F9C-108FBC949AB7}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gem_match_tests", "gem_match_tests.vcxproj", "{BFF36473-3F32-4DCF-AC6C-358F86034F17}"
+	ProjectSection(ProjectDependencies) = postProject
+		{D4170E3E-9C7E-4D20-8F9C-108FBC949AB7} = {D4170E3E-9C7E-4D20-8F9C-108FBC949AB7}
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2C401B2B-ABE8-40BD-93FE-0B00EE08D364}.Release|x64.ActiveCfg = Release|x64
+		{2C401B2B-ABE8-40BD-93FE-0B00EE08D364}.Release|x64.Build.0 = Release|x64
+		{D4170E3E-9C7E-4D20-8F9C-108FBC949AB7}.Release|x64.ActiveCfg = Release|x64
+		{D4170E3E-9C7E-4D20-8F9C-108FBC949AB7}.Release|x64.Build.0 = Release|x64
+		{BFF36473-3F32-4DCF-AC6C-358F86034F17}.Release|x64.ActiveCfg = Release|x64
+		{BFF36473-3F32-4DCF-AC6C-358F86034F17}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
