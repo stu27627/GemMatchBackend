@@ -24,18 +24,21 @@ def check_turn(before, after):
     a, b = before["hint"]
     board[a], board[b] = board[b], board[a]
     score = before["score"]
-    for chain, wave in enumerate(after["rounds"], 1):
+    expected_chain = 1
+    for wave in after["rounds"]:
         cells = set(wave["clear"])
         assert len(cells) == len(wave["clear"]) and cells <= set(range(64))
         assert set(wave["created"]) <= cells
         assert set(wave["triggered"]) == {i for i in cells if board[i] >= 6}
-        assert wave["chain"] == chain and wave["points"] == 10 * len(cells) * chain
-        assert wave["fever"] == (chain >= after["fever_chain"])
+        assert wave["chain"] == expected_chain
+        assert wave["points"] == 10 * len(cells) * expected_chain
+        assert wave["fever"] == (expected_chain >= after["fever_chain"])
         assert not wave["fever"] or len(cells) == 64
         assert wave["bonus"] == (1000 * after["level"] if len(cells) == 64 else 0)
         score += wave["points"] + wave["bonus"]
         board = wave["after"]
         assert len(board) == 64 and all(0 <= gem < 30 for gem in board)
+        expected_chain = 1 if wave["bonus"] else expected_chain + 1
     assert board == after["board"] or after["shuffled"]
     assert score == after["score"]
 

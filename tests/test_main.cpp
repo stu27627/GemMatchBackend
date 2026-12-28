@@ -179,6 +179,8 @@ std::int64_t verifyScoringEvents(const TurnResult& result, int* maxChain = nullp
             runningTotal += perfect->bonus;
             ++perfects;
             fever = fever || perfect->fever;
+            // A full-screen clear starts a brand-new chain on the refilled board.
+            expectedChain = 1;
         } else if (const auto* score = std::get_if<ScoreChangedEvent>(&event)) {
             CHECK(score->gained > 0);
             CHECK(score->total == initialTotal + runningTotal);
@@ -782,6 +784,7 @@ void testLevelsAndAutoplay() {
     Game game(4);
     int allPerfects = 0;
     bool sawFever = false;
+    int maxPerfectsPerTurn = 0;
     for (int level = 1; level <= kLevelCount; ++level) {
         CHECK(game.levelNumber() == level);
         CHECK(game.status() == LevelStatus::Playing);
@@ -834,6 +837,10 @@ void testLevelsAndAutoplay() {
             CHECK(Board(game.grid()).findMatches().none());
             allPerfects += perfects;
             sawFever = sawFever || fever;
+            CHECK(perfects <= 1);
+            if (perfects > maxPerfectsPerTurn) {
+                maxPerfectsPerTurn = perfects;
+            }
 
             if (game.status() == LevelStatus::Playing) {
                 CHECK(game.hint().has_value());
@@ -868,7 +875,8 @@ void testLevelsAndAutoplay() {
     CHECK(allPerfects >= 2);
     CHECK(sawFever);
     std::cout << "  autoplay observed " << allPerfects << " PERFECT clear(s), fever="
-              << (sawFever ? "yes" : "no") << "\n";
+              << (sawFever ? "yes" : "no") << ", max perfects per turn="
+              << maxPerfectsPerTurn << "\n";
 }
 
 void testLevelSelect() {

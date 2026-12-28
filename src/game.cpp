@@ -563,7 +563,9 @@ TurnResult Game::trySwap(Pos a, Pos b) {
         }
 
         firstWave = false;
-        ++chain;
+        // A full-screen clear ends the current chain. Any further matches from
+        // the refilled board start again at chain 1 instead of snowballing.
+        chain = perfect ? 1 : chain + 1;
     }
 
     if (!board_.hasLegalMove()) {
