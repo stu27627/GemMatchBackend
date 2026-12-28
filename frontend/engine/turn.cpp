@@ -100,7 +100,13 @@ int main(int argc, char* argv[]) {
     Game game(number(argv[1]));
     Picture before{game.grid(), game.specials()};
     TurnResult last;
-    for (int i = 2; i < argc;) {
+    int i = 2;
+    // 选关只允许出现在记录开头。后续交换、过关仍由原来的战役规则处理。
+    if (i < argc && std::strcmp(argv[i], "level") == 0) {
+        if (++i >= argc || !game.startLevel(number(argv[i]))) return 2;
+        ++i;
+    }
+    while (i < argc) {
         if (std::strcmp(argv[i], "next") == 0) {
             if (!game.nextLevel()) return 3;
             last = {};
@@ -127,6 +133,12 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < kGemTypeCount; ++i) {
         if (i) std::cout << ',';
         std::cout << gemBaseScore(static_cast<GemType>(i));
+    }
+    std::cout << "],\"level_options\":[";
+    for (const auto& config : allLevelConfigs()) {
+        if (config.number != 1) std::cout << ',';
+        std::cout << "{\"level\":" << config.number << ",\"goal\":" << config.targetScore
+                  << ",\"steps\":" << config.moves << '}';
     }
     std::cout << "],\"hint\":[";
     if (hint) std::cout << cellIndex(hint->from) << ',' << cellIndex(hint->to);

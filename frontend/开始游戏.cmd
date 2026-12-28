@@ -12,14 +12,14 @@ if not exist "%ENGINE%" (
   pause
   exit /b 1
 )
-if not exist "bin\campaign.exe" (
-  call "engine\rebuild.cmd"
-  if errorlevel 1 (
-    echo 编译失败。请检查是否已安装 Visual Studio 的「使用 C++ 的桌面开发」工作负载。
-    pause
-    exit /b 1
-  )
+if exist "bin\campaign.exe" if exist "bin\level-select.ok" goto ready
+call "engine\rebuild.cmd"
+if errorlevel 1 (
+  echo 编译失败。请检查是否已安装 Visual Studio 的「使用 C++ 的桌面开发」工作负载。
+  pause
+  exit /b 1
 )
+:ready
 cd /d "%~dp0"
 if /i "%~1"=="editor" (
   start "" "%ENGINE%" --editor --path .

@@ -20,7 +20,9 @@ if errorlevel 1 exit /b 1
 :compile
 cd /d "%~dp0"
 cl /nologo /O2 /std:c++17 /MT /utf-8 /EHsc /I"..\..\include" /Fo..\build\ ..\..\src\board.cpp ..\..\src\game.cpp turn.cpp /Fe:..\bin\campaign.exe
-exit /b %errorlevel%
+if errorlevel 1 exit /b 1
+type nul > "..\bin\level-select.ok"
+exit /b 0
 
 :missing
 echo Install Visual Studio 2022 or later with Desktop development with C++, then rerun this script.

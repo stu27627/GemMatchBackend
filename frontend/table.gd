@@ -25,6 +25,12 @@ var bonus := 0
 var fever := false
 var group_size := 1
 var rule_page := 0
+const PICK_LEVEL := 9
+const FIRST_LEVEL_ROW := 10
+const LEVEL_HEADER := Rect2(443,39,158,22)
+var level_options := []
+var picked_level := 1
+var return_modal := ""
 const BUTTONS := [
 	Rect2(443,254,54,55),Rect2(443,320,54,55),
 	Rect2(504,342,46,34),Rect2(555,342,46,34),
@@ -217,8 +223,7 @@ func _ready() -> void:
 	window.focus_exited.connect(_leave_board)
 	sfx.prepare(self)
 	if "--black-hole-demo" in OS.get_cmdline_user_args():
-		# 真实第二关中的两步合法交换，先横向后纵向，结束后保留棋盘继续玩。
-		_start(52, "4 12 17 18 2 3 3 11 16 17 9 17 20 28 5 13 next".split(" "))
+		_start(52, _level_route(2))
 		if board.size()!=64: return
 		for move_ in [Vector2i(18,19), Vector2i(45,44)]:
 			if modal!="" or auto_on or _ended(): break
@@ -230,15 +235,12 @@ func _ready() -> void:
 		if DisplayServer.get_name()=="headless": print("Black hole demo ",stage," ",score," ",steps," ",active)
 		return
 	if "--arrows-demo" in OS.get_cmdline_user_args():
-		# 复用正常通关记录，进入同时有橙色横箭和红色竖箭的第二关。
-		_start(39, "3 11 10 11 4 12 3 4 next".split(" "))
+		_start(39, _level_route(2))
 		if DisplayServer.get_name()=="headless" and board.size()==64:
 			print("Arrow demo ",stage," ",board[18]," ",board[45]," ",steps)
 		return
 	if "--perfect-demo" in OS.get_cmdline_user_args():
-		# 从真实对局的第四关开局开始，交换彩虹与炸弹，随后可接着玩。
-		var route := "6 7 10 11 8 16 12 13 3 11 18 19 3 4 next 3 11 4 12 2 3 1 9 28 36 14 22 22 23 5 13 26 27 next 2 10 5 13 5 13 9 10 1 9 10 18 9 10 16 17 16 24 16 17 0 8 2 3 0 8 9 17 16 17 next".split(" ")
-		_start(18,route)
+		_start(18, _level_route(4))
 		if board.size()!=64: return
 		active = true
 		await _animate("",.62)
@@ -363,7 +365,7 @@ func _query(moves: PackedStringArray) -> Dictionary:
 	var status := OS.execute(exec_path, args, output, false, false)
 	if status == 0 and not output.is_empty():
 		var reply = JSON.parse_string(output[0])
-		if reply is Dictionary and reply.get("protocol") == 2 and reply.board.size() == 64:
+		if reply is Dictionary and reply.get("protocol") == 2 and reply.board.size() == 64 and reply.get("level_options",[]).size()==STAGE_NAMES.size():
 			reply.board = PackedInt32Array(reply.board)
 			for wave in reply.rounds:
 				wave.after = PackedInt32Array(wave.after)
@@ -373,6 +375,9 @@ func _query(moves: PackedStringArray) -> Dictionary:
 	push_error(problem + " (%d)" % status)
 	queue_redraw()
 	return {}
+
+func _level_route(number: int) -> PackedStringArray:
+	return PackedStringArray(["level",str(number)])
 
 func _advance() -> void:
 	if state != Stage.CLEARED: return
@@ -439,6 +444,7 @@ func _start(new_seed: int, moves := PackedStringArray()) -> void:
 	hover = -1
 	last_button = -1
 	modal = ""
+	return_modal = ""
 	selected = -1
 	pressed = -1
 	hinting = false
@@ -452,6 +458,7 @@ func _start(new_seed: int, moves := PackedStringArray()) -> void:
 		goal = int(data.goal)
 		stage = int(data.level)
 		stage_count = int(data.levels)
+		level_options = data.level_options
 		state = int(data.state) as Stage
 		has_next = data.has_next
 		fever_chain = int(data.fever_chain)
@@ -652,7 +659,21 @@ func _swap(a: int,b: int) -> void:
 	active = false
 	queue_redraw()
 
+func _level_row(i: int) -> Rect2:
+	return Rect2(158,100+42*i,324,38)
+
 func _hit(pos: Vector2) -> int:
+	if modal=="选择关卡":
+		for i in level_options.size():
+			if _level_row(i).has_point(pos): return FIRST_LEVEL_ROW+i
+		for id in [4,8]:
+			var r := _key_box(id)
+			r.size.y += KEY_DEPTH[id]
+			if r.has_point(pos): return id
+		return -1
+	if not modal and LEVEL_HEADER.has_point(pos-PANEL_OFFSET): return PICK_LEVEL
+	if modal in ["重新开始","本局结束"] and Rect2(254,258,132,31).has_point(pos):
+		return PICK_LEVEL
 	if not modal: pos -= PANEL_OFFSET
 	elif modal=="挑战成功": pos -= _win_offset()
 	# 键帽按下时会向下移动，底座也属于按钮的点击区域。
@@ -665,6 +686,7 @@ func _hit(pos: Vector2) -> int:
 	return -1
 
 func _key_box(id: int) -> Rect2:
+	if modal=="选择关卡": return Rect2(326 if id==4 else 158,345,156,32)
 	if id==4 and modal=="挑战成功": return WIN_KEY
 	if id==4 and modal in ["游戏规则","重新开始","本局结束"]: return Rect2(327,305,136,30)
 	return BUTTONS[id]
@@ -678,13 +700,20 @@ func _dismiss() -> void:
 	# 结算后棋盘已锁定。点空白或按 Esc 时保留操作入口，确认按钮负责换关或重试。
 	if modal in ["挑战成功","本局结束"]: return
 	if modal=="后端连接失败" and board.is_empty(): return
-	modal = ""
-	if result_waiting: _show_result()
+	modal = return_modal if modal=="选择关卡" else ""
+	return_modal = ""
+	hover = -1
+	if result_waiting and not modal: _show_result()
 	queue_redraw()
 
 func _button(n: int) -> void:
 	_cancel_pointer()
 	match n:
+		PICK_LEVEL:
+			if level_options.is_empty(): return
+			return_modal = modal
+			picked_level = stage
+			modal = "选择关卡"
 		0:
 			if not _ended():
 				selected = -1
@@ -700,11 +729,14 @@ func _button(n: int) -> void:
 		3: modal = "本地排行"
 		4:
 			match modal:
+				"选择关卡": _start(game_seed,_level_route(picked_level))
 				"挑战成功": _advance()
 				"本局结束","重新开始","后端连接失败": _start(game_seed,level_start)
 				_: _dismiss()
 		8:
-			if modal=="游戏规则":
+			if modal=="选择关卡":
+				_dismiss()
+			elif modal=="游戏规则":
 				rule_page = (rule_page+1)%3
 			elif modal in ["本局结束","重新开始"]:
 				_start(randi_range(1,999999))
@@ -722,6 +754,9 @@ func _button(n: int) -> void:
 			# 原地调整当前动画的时间流速，无需重播或重新结算。
 			if playback and playback.is_valid():
 				playback.set_speed_scale(_play_rate())
+		_:
+			if modal=="选择关卡" and n>=FIRST_LEVEL_ROW and n<FIRST_LEVEL_ROW+level_options.size():
+				picked_level = n-FIRST_LEVEL_ROW+1
 	_sound("button",SPEEDS[speed_index]*.34+.66 if n==7 else 1.0)
 	hover = -1
 	cursor_cell = -1
@@ -836,6 +871,18 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_C:
 			_button(5)
 			return
+		if event.keycode==KEY_G and modal in ["","重新开始","本局结束","挑战成功"]:
+			_button(PICK_LEVEL)
+			return
+		if modal=="选择关卡":
+			var code: Key = event.keycode
+			if code in [KEY_UP,KEY_DOWN]:
+				picked_level = 1+posmod(picked_level-1+(1 if code==KEY_DOWN else -1),level_options.size())
+			elif code>=KEY_1 and code<KEY_1+level_options.size():
+				picked_level = code-KEY_1+1
+			elif code not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+				return
+			queue_redraw()
 		match event.keycode:
 			KEY_F2:
 				if not active and not modal: _start(4)
@@ -1039,15 +1086,11 @@ func _wordmark() -> void:
 
 func _target(shown: int) -> void:
 	_case(Rect2(443,39,158,72),Color("103850"))
-	_cn("第%d关" % stage,469,50,Color("91dcff"),2,1)
-	_cn(STAGE_NAMES[stage-1],521,50,PANEL_TEXT,2,1)
-	# 五个切角晶点分别标记已过关、当前关和未到达的关卡。
-	for i in stage_count:
-		var at := Vector2(556+9*i,50)
-		var tint := HONEY if i<stage-1 else (PANEL_TEXT if i==stage-1 else Color("40627a"))
-		_glint(at+Vector2.DOWN,1,PANEL_SHADOW)
-		_glint(at,1,tint)
-		if i==stage-1: draw_rect(Rect2(at,Vector2.ONE),SKY)
+	var focus := not modal and hover==PICK_LEVEL
+	_cn("第%d关" % stage,467,50,Color("91dcff"),2,1)
+	_cn(STAGE_NAMES[stage-1],517,50,PANEL_TEXT,2,1)
+	_block(Rect2(553,41,43,18),Color("087fc6" if focus else "215b7d"),3)
+	_cn("选关",574,50,HONEY if focus else PANEL_TEXT,2,1)
 	var center := Vector2(472,83)
 	draw_circle(center+Vector2(1,2),22,Color("0b1b29"))
 	draw_circle(center,22,Color("295977"))
@@ -1977,7 +2020,37 @@ func _draw_rules() -> void:
 	_rule_key(374,"C","显像管")
 	_rule_key(437,"F11","全屏")
 
+func _draw_levels() -> void:
+	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(.028,.012,.022,.74))
+	_slab(Rect2(137,33,366,360),Color("102636"),6,7)
+	_block(Rect2(140,36,360,354),Color("276589"),6)
+	_block(Rect2(144,40,352,346),Color("19252f"),5)
+	_slab(Rect2(156,49,328,42),Color("065f9e"))
+	_cn("选择关卡",320,69,IVORY,4,1)
+	_glint(Vector2(232,69),2,HONEY)
+	_glint(Vector2(408,69),2,HONEY)
+	for i in level_options.size():
+		var row := _level_row(i)
+		var y := row.get_center().y
+		var chosen := picked_level==i+1
+		var focus := hover==FIRST_LEVEL_ROW+i
+		var option: Dictionary = level_options[i]
+		var tint := Color("155c80" if chosen else "263a48")
+		if chosen: _block(row,HONEY,5)
+		_block(row.grow(-1.5) if chosen else row,tint.lightened(.09) if focus else tint,4)
+		_stone(STAGE_ICONS[i],Vector2(180,y),29)
+		_cn("第%d关" % (i+1),220,y,HONEY if chosen else SKY,2,1)
+		_cn(STAGE_NAMES[i],278,y,IVORY,2,1)
+		_cn("%d 分" % int(option.goal),364,y,IVORY,2)
+		_cn("%d 步" % int(option.steps),443,y,Color("99deff"),2)
+	_cn("进入后将放弃当前进度，从所选关卡开始",320,324,PANEL_LABEL,2)
+	_key(8,"返回",Color("45525a"))
+	_key(4,"进入第%d关" % picked_level,Color("078ae7"))
+
 func _draw_panel() -> void:
+	if modal=="选择关卡":
+		_draw_levels()
+		return
 	if modal=="挑战成功":
 		_win_card()
 		return
@@ -2011,7 +2084,6 @@ func _draw_panel() -> void:
 			_cn("当前得分",320,158)
 			_number(str(score+_transfer()),320,197,6,HONEY)
 			_cn("重试会重置本关，新战役从第一关开始",320,242,IVORY,2)
-			_cn("按 Esc 或点击空白处取消",320,274)
 			label = "重试本关"
 			_key(8,"新战役",Color("45525a"))
 		"结算中":
@@ -2024,9 +2096,12 @@ func _draw_panel() -> void:
 		_:
 			_cn("最终得分",320,158)
 			_number(str(score),320,196,6,HONEY,1)
-			_cn("目标 %d 分" % goal,320,236)
-			_cn("最高连锁   %d" % max_chain,320,267,IVORY,3)
+			_cn("目标 %d 分" % goal,256,237)
+			_cn("最高连锁   %d" % max_chain,388,237,IVORY,2)
 			label = "重试本关"
 			_key(8,"新战役",Color("45525a"))
+	if modal in ["重新开始","本局结束"]:
+		_slab(Rect2(254,258,132,28),Color("188ed4" if hover==PICK_LEVEL else "065f9e"))
+		_cn("选择关卡",320,272,IVORY,2,1)
 	_key(4,label,Color("db4635"))
 

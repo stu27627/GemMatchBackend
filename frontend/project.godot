@@ -2,7 +2,7 @@
 config_version=5
 
 [application]
-config/name="宝石迷阵 · 绯红街机 · 五关战役 · 过关修复版"
+config/name="宝石迷阵 · 绯红街机 · 五关战役 · 自由选关版"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/main_scene="res://table.tscn"
 config/icon="res://art/ruby.png"

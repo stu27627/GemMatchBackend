@@ -40,12 +40,28 @@ def check_turn(before, after):
     assert score == after["score"]
 
 
+def check_level_select():
+    for index, (goal, steps, specials) in enumerate(LEVELS, 1):
+        path = [4, "level", index]
+        start = query(path)
+        assert start["level_options"][index - 1] == dict(level=index, goal=goal, steps=steps)
+        assert (start["level"], start["goal"], start["steps"]) == (index, goal, steps)
+        assert start["state"] == start["score"] == 0 and not start["rounds"]
+        assert sorted(g // 6 for g in start["board"] if g >= 6) == specials
+        check_turn(start, query(path + start["hint"]))
+        assert query(path) == start
+    for bad in ([], [0], [-1], [6], ["4x"], [4, "level", 2]):
+        query([4, "level", *bad], expected_code=2)
+    print("PASS direct selection, moves, retry and invalid levels")
+
+
 def play(seed, failure_level=None):
     history = [seed]
     seen = set()
     for level, (goal, steps, specials) in enumerate(LEVELS, 1):
         prefix = history.copy()
         start = game = query(history)
+        assert game == query([seed, "level", level])
         assert game["protocol"] == 2 and game["levels"] == len(LEVELS)
         assert game["level"] == level and game["state"] == game["score"] == 0
         assert (game["goal"], game["steps"]) == (goal, steps)
@@ -79,6 +95,7 @@ if __name__ == "__main__":
     assert query([4, 1, 2]) == query([4])  # 相邻但未消除
     assert query([4, 0, 63]) == query([4])  # 非相邻
     query([4, "next"], expected_code=3)
+    check_level_select()
     play(4)
     play(1, failure_level=3)
     print("PASS")
